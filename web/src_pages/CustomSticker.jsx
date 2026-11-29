@@ -273,7 +273,7 @@ export default function CustomSticker({ publicMode = false }) {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[340px_1fr]">
+      <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[340px_1fr] lg:gap-6">
         <div className="space-y-4">
           {/* Pilih alur kerja */}
           <div className="grid grid-cols-2 gap-2 rounded-lg border border-border bg-card p-2">
@@ -419,7 +419,7 @@ export default function CustomSticker({ publicMode = false }) {
         </div>
 
         {/* SECTION 3: Pilih jenis stiker */}
-        <div className="order-3 space-y-3 self-start rounded-lg border border-border bg-card p-4" data-testid="sticker-order-form">
+        <div className="order-2 space-y-3 self-start rounded-lg border border-border bg-card p-4" data-testid="sticker-order-form">
             <div>
               <h2 className="font-display text-base font-semibold">Pilih Jenis Stiker</h2>
               <p className="text-xs text-muted-foreground">Harga per lembar {SHEET_W} × {SHEET_H} cm, termasuk print + cut setengah putus. Beli ≥ 6 lembar potong Rp 2.000/lembar.</p>
@@ -477,7 +477,7 @@ export default function CustomSticker({ publicMode = false }) {
         </div>
 
         {/* Kanvas lembar cetak */}
-        <div className="order-2 self-start rounded-lg border border-border bg-card p-4">
+        <div className="order-3 self-start rounded-lg border border-border bg-card p-4">
           <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
             <span>{isTemplate ? "Simulasi estimasi" : "Sticker hasil unggahan"}</span>
             <span>{layout.placed.length} sticker</span>
