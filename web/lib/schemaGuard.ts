@@ -291,6 +291,8 @@ export const ensureFinanceSchema = once(async () => {
   // orders: jejak user pembuat & penerima pembayaran.
   await addColumnIfMissing('orders', 'created_by_name', 'VARCHAR(120) NULL');
   await addColumnIfMissing('orders', 'settled_by_name', 'VARCHAR(120) NULL');
+  // Penanda stok sudah dikurangi untuk pesanan ini (idempoten).
+  await addColumnIfMissing('orders', 'stock_deducted_at', 'DATETIME(0) NULL');
 
   // sales.customer_address — alamat pelanggan disalin saat transaksi supaya
   // invoice lama tetap menampilkan alamat seperti saat transaksi dibuat.
