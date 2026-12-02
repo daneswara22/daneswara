@@ -1,4 +1,4 @@
-import { NextRequest } from 'next/server';
+﻿import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/db';
 import { requireRoles, logActivity } from '@/lib/auth';
 import { handle, readBody } from '@/lib/handler';
@@ -9,8 +9,8 @@ import { serializeExpense } from '@/lib/serializers';
 import { ensureFinanceSchema } from '@/lib/schemaGuard';
 
 export const GET = handle(async (req: NextRequest) => {
-  const user = await requireRoles(req, 'Owner', 'Manager');
   await ensureFinanceSchema();
+  const user = await requireRoles(req, 'Owner', 'Manager');
   const url = new URL(req.url);
   const start = parseDate(url.searchParams.get('start'));
   const end = parseDate(url.searchParams.get('end'));
@@ -25,8 +25,8 @@ export const GET = handle(async (req: NextRequest) => {
 });
 
 export const POST = handle(async (req: NextRequest) => {
-  const user = await requireRoles(req, 'Owner', 'Manager');
   await ensureFinanceSchema();
+  const user = await requireRoles(req, 'Owner', 'Manager');
   const data = financeEntryInputSchema.parse(await readBody(req));
   if (data.amount <= 0) throw new HttpError(400, 'Nominal harus lebih dari 0');
   const d = parseDate(data.date) || parseDate(localToday())!;
