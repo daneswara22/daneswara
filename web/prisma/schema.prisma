@@ -309,6 +309,10 @@ model orders {
   created_by_name   String?   @db.VarChar(120)
   settled_by_name   String?   @db.VarChar(120)
 
+  // Kapan stok fisik dikurangi untuk pesanan ini (tombol "Kurangi Stok").
+  // Null = belum dikurangi. Dipakai agar pengurangan tidak terjadi dua kali.
+  stock_deducted_at DateTime? @db.DateTime(0)
+
   tasks             order_tasks[]
 
   @@unique([tenant_id, sales_channel, external_order_id], map: "uq_orders_channel_external")

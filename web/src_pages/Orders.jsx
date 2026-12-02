@@ -10,10 +10,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { NotaDialog } from "@/components/NotaDialog";
 import { OrderDetailDialog } from "@/components/OrderDetailDialog";
 import { DraftPreviewDialog, buildDraftText } from "@/components/DraftPreviewDialog";
-import { SupplierPickerDialog } from "@/components/SupplierPickerDialog";
 import { printReceiptSmart } from "@/lib/printer";
 import { toast } from "sonner";
-import { CheckCircle2, Clock, Trash2, Printer, Search, FileText, Copy, HandCoins, Wallet, Pencil, Plus, Minus, PackagePlus, PackageCheck, Store, Eye, XCircle, ShoppingBag, LayoutGrid, Rows3, List } from "lucide-react";
+import { CheckCircle2, Clock, Trash2, Printer, Search, FileText, Copy, HandCoins, Wallet, Pencil, Plus, Minus, PackagePlus, PackageMinus, PackageCheck, Store, Eye, XCircle, ShoppingBag, LayoutGrid, Rows3, List } from "lucide-react";
 
 const METHODS = ["Tunai", "Bank Transfer", "QRIS", "E-Wallet"];
 const BANKS = ["BCA TOKO", "BRI TOKO", "BCA ADMIN (ELIS)"];
@@ -115,7 +114,7 @@ export default function Orders({ channelView = false }) {
   const [tab, setTab] = useState("Draft");
   const [nota, setNota] = useState(null);
   const [preview, setPreview] = useState(null);
-  const [poOrder, setPoOrder] = useState(null); // order pending PO (supplier picker)
+  const [poOrder, setPoOrder] = useState(null); // tidak dipakai lagi (PO diganti Kurangi Stok)
   const [edit, setEdit] = useState(null); // draft being edited
   const [editItems, setEditItems] = useState([]);
   const [editDiscount, setEditDiscount] = useState("");
@@ -201,18 +200,23 @@ export default function Orders({ channelView = false }) {
 
   const del = async (id) => { if (!window.confirm("Hapus pesanan?")) return; await api.delete(`/orders/${id}`); load(); };
 
-  const makePO = async (o) => {
-    if (o.po_created) {
-      const ok = window.confirm(`Pesanan ${o.order_number} SUDAH pernah dibuatkan PO (${(o.po_numbers || []).join(", ")}).\n\nYakin ingin membuat PO lagi? Ini bisa menyebabkan pembelian dobel.`);
-      if (!ok) return;
-    }
-    setPoOrder(o);
-  };
-  const confirmPO = async (supplierId) => {
+  // Kurangi stok fisik sesuai item pesanan. Dipakai saat pesanan sudah di-PO:
+  // bahan sudah diambil dari stok untuk disablon / diserahkan ke customer.
+  const deductStock = async (o) => {
+    const items = (o.items || []).filter((i) => i.product_id && Number(i.qty) > 0);
+    if (!items.length) return toast.error("Pesanan ini tidak punya item produk yang bisa dikurangi stoknya");
+    const totalQty = items.reduce((s, i) => s + Number(i.qty || 0), 0);
+    const ok = window.confirm(
+      `Kurangi stok fisik untuk pesanan ${o.order_number}?\n\n` +
+      `${items.length} produk · ${totalQty} pcs akan dikurangi dari stok.\n` +
+      `Tindakan ini hanya bisa dilakukan sekali per pesanan.`,
+    );
+    if (!ok) return;
     try {
-      const { data } = await api.post(`/purchases/from-order/${poOrder.id}`, { supplier_id: supplierId });
-      toast.success(`PO ${data.po_number} dibuat — cek di menu Pembelian`);
-      setPoOrder(null);
+      const { data } = await api.post(`/orders/${o.id}/deduct-stock`);
+      const applied = (data.applied || []).length;
+      const skipped = (data.skipped || []).length;
+      toast.success(`Stok dikurangi: ${applied} produk${skipped ? `, ${skipped} dilewati` : ""}`);
       load();
     } catch (e) { toast.error(formatApiError(e.response?.data?.detail)); }
   };
@@ -404,8 +408,17 @@ export default function Orders({ channelView = false }) {
             <Button variant="ghost" size="icon" onClick={() => del(o.id)} data-testid={`delete-order-${o.id}`}><Trash2 className="h-4 w-4 text-destructive" /></Button>
           </>
         )}
-        <Button variant="outline" size="sm" className={`gap-1 ${o.po_created ? "border-blue-500/40 text-blue-600" : ""}`} onClick={() => makePO(o)} data-testid={`po-order-${o.id}`}>
-          {o.po_created ? <PackageCheck className="h-4 w-4" /> : <PackagePlus className="h-4 w-4" />} {o.po_created ? "Sudah PO" : "PO"}
+        <Button
+          variant="outline"
+          size="sm"
+          className={`gap-1 ${o.stock_deducted_at ? "border-emerald-500/40 text-emerald-600" : ""}`}
+          onClick={() => deductStock(o)}
+          disabled={!!o.stock_deducted_at}
+          title={o.stock_deducted_at ? `Stok sudah dikurangi ${new Date(o.stock_deducted_at).toLocaleString("id-ID")}` : "Kurangi stok fisik sesuai item pesanan"}
+          data-testid={`deduct-stock-${o.id}`}
+        >
+          {o.stock_deducted_at ? <PackageCheck className="h-4 w-4" /> : <PackageMinus className="h-4 w-4" />}
+          {o.stock_deducted_at ? "Stok Dikurangi" : "Kurangi Stok"}
         </Button>
       </div>
     </div>
@@ -688,13 +701,6 @@ export default function Orders({ channelView = false }) {
       <NotaDialog nota={nota} onClose={() => setNota(null)} settings={settings} />
       <OrderDetailDialog orderId={detailId} onClose={() => setDetailId(null)} />
       <DraftPreviewDialog order={preview} onClose={() => setPreview(null)} settings={settings} />
-      <SupplierPickerDialog
-        open={!!poOrder}
-        onOpenChange={(o) => { if (!o) setPoOrder(null); }}
-        onConfirm={confirmPO}
-        title="Pilih Supplier untuk PO"
-        description={poOrder ? `PO dibuat dari pesanan ${poOrder.order_number}. Supplier wajib dipilih.` : ""}
-      />
     </div>
   );
 }

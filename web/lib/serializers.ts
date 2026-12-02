@@ -170,6 +170,7 @@ export function serializeOrder(o: any) {
     customer_address: o.shipping_address || '',
     created_by_name: o.created_by_name || o.cashier || '',
     settled_by_name: o.settled_by_name || '',
+    stock_deducted_at: toIso(o.stock_deducted_at),
     shipping_address: o.shipping_address || '',
     shipping_city: o.shipping_city || '',
     shipping_province: o.shipping_province || '',
