@@ -167,6 +167,9 @@ export const financeEntryInputSchema = z.object({
   source: z.string().optional().default('Tunai'),
   // Klasifikasi akuntansi. Default 'expense'/'income' supaya data lama tetap valid.
   entry_type: z.enum(['expense', 'transfer', 'loan', 'receivable', 'income', 'loan_in', 'transfer_in']).optional(),
+  // Bukti nota (URL R2) dan penerima pembayaran.
+  receipt_url: optStr().optional().default(''),
+  payee: optStr().optional().default(''),
 });
 
 export const galleryInputSchema = z.object({

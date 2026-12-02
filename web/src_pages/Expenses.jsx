@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import api, { rupiah, formatApiError } from "@/lib/api";
+import api, { rupiah, formatApiError, uploadImage } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,36 +9,85 @@ import { NumberInput } from "@/components/NumberInput";
 import { CategoryManager } from "@/components/CategoryManager";
 import { VoucherDialog } from "@/components/VoucherDialog";
 import { toast } from "sonner";
-import { Plus, Trash2, Wallet, Receipt, Search, Tags, Printer } from "lucide-react";
+import { Plus, Trash2, Wallet, Receipt, Search, Tags, Printer, Pencil, Paperclip, X, CalendarRange } from "lucide-react";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const FUND_SOURCES = ["Tunai", "BCA TOKO", "BRI TOKO", "BCA ADMIN (ELIS)", "QRIS", "E-Wallet"];
-const EMPTY = { category: "", amount: "", note: "", date: today(), source: "Tunai" };
+// Klasifikasi akuntansi. Hanya 'expense' yang masuk laba rugi.
+const ENTRY_TYPES = [
+  { value: "expense", label: "Biaya / Pengeluaran" },
+  { value: "transfer", label: "Pindah Kas / Transfer" },
+  { value: "loan", label: "Bayar Pinjaman / Cicilan" },
+  { value: "receivable", label: "Kasbon / Piutang Karyawan" },
+];
+const EMPTY = { category: "", amount: "", note: "", date: today(), source: "Tunai", entry_type: "expense", payee: "", receipt_url: "" };
 
 export default function Expenses() {
   const [list, setList] = useState([]);
   const [cats, setCats] = useState([]);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(EMPTY);
+  const [editId, setEditId] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [q, setQ] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
   const [manageOpen, setManageOpen] = useState(false);
   const [settings, setSettings] = useState({});
   const [voucherTrx, setVoucherTrx] = useState(null);
 
   const loadCats = () => api.get("/expense-categories").then((r) => setCats(r.data));
-  const load = () => { api.get("/expenses").then((r) => setList(r.data)); };
+  const load = () => {
+    const p = new URLSearchParams();
+    if (startDate) p.set("start", startDate);
+    if (endDate) p.set("end", endDate);
+    const qs = p.toString();
+    api.get(`/expenses${qs ? `?${qs}` : ""}`).then((r) => setList(r.data));
+  };
   useEffect(() => {
-    load();
     loadCats();
     api.get("/settings").then((r) => setSettings(r.data)).catch(() => {});
   }, []);
+  // Filter tanggal langsung memuat ulang dari server.
+  useEffect(() => { load(); /* eslint-disable-next-line */ }, [startDate, endDate]);
 
   const term = q.trim().toLowerCase();
   const filtered = term
-    ? list.filter((e) => `${e.category} ${e.note || ""} ${e.date}`.toLowerCase().includes(term))
+    ? list.filter((e) => `${e.category} ${e.note || ""} ${e.payee || ""} ${e.date}`.toLowerCase().includes(term))
     : list;
   const total = (filtered || []).reduce((a, e) => a + e.amount, 0);
+
+  const openNew = () => { setEditId(null); setForm(EMPTY); setOpen(true); };
+  const openEdit = (e) => {
+    setEditId(e.id);
+    setForm({
+      category: e.category || "",
+      amount: String(e.amount ?? ""),
+      note: e.note || "",
+      date: e.date || today(),
+      source: e.source || "Tunai",
+      entry_type: e.entry_type || "expense",
+      payee: e.payee || "",
+      receipt_url: e.receipt_url || "",
+    });
+    setOpen(true);
+  };
+
+  const pickReceipt = async (file) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) return toast.error("Bukti harus berupa gambar");
+    setUploading(true);
+    try {
+      const res = await uploadImage(file, "expense-receipt");
+      const url = typeof res === "string" ? res : (res?.url || res?.data?.url || "");
+      if (!url) throw new Error("URL bukti tidak diterima");
+      setForm((f) => ({ ...f, receipt_url: url }));
+      toast.success("Bukti nota diunggah");
+    } catch (e) {
+      toast.error(formatApiError(e.response?.data?.detail) || "Gagal mengunggah bukti");
+    } finally { setUploading(false); }
+  };
 
   const save = async () => {
     if (!form.category) return toast.error("Pilih kategori");
@@ -46,9 +95,24 @@ export default function Expenses() {
     if (!form.source) return toast.error("Pilih sumber dana");
     setSaving(true);
     try {
-      await api.post("/expenses", { category: form.category, amount: Number(form.amount), note: form.note, date: form.date, source: form.source });
-      toast.success("Pengeluaran dicatat");
-      setOpen(false); setForm(EMPTY); load();
+      const payload = {
+        category: form.category,
+        amount: Number(form.amount),
+        note: form.note,
+        date: form.date,
+        source: form.source,
+        entry_type: form.entry_type || "expense",
+        payee: form.payee || "",
+        receipt_url: form.receipt_url || "",
+      };
+      if (editId) {
+        await api.put(`/expenses/${editId}`, payload);
+        toast.success("Pengeluaran dikoreksi");
+      } else {
+        await api.post("/expenses", payload);
+        toast.success("Pengeluaran dicatat");
+      }
+      setOpen(false); setForm(EMPTY); setEditId(null); load();
     } catch (e) {
       toast.error(formatApiError(e.response?.data?.detail));
     } finally { setSaving(false); }
@@ -140,15 +204,66 @@ export default function Expenses() {
           <Button variant="outline" onClick={() => setManageOpen(true)} className="gap-2" data-testid="manage-expense-categories-button">
             <Tags className="h-4 w-4" /> Kelola Jenis
           </Button>
-          <Button onClick={() => { setForm(EMPTY); setOpen(true); }} className="gap-2" data-testid="add-expense-button">
+          <Button onClick={openNew} className="gap-2" data-testid="add-expense-button">
             <Plus className="h-4 w-4" /> Tambah Pengeluaran
           </Button>
         </div>
       </div>
 
-      <div className="relative max-w-sm">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari kategori, catatan, atau tanggal..." className="pl-10" data-testid="expense-search" />
+      {/* Filter: pencarian + rentang tanggal */}
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="relative min-w-[220px] flex-1">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari kategori, catatan, penerima, atau tanggal..." className="pl-10" data-testid="expense-search" />
+        </div>
+        <div className="flex items-end gap-2">
+          <div className="space-y-1">
+            <Label className="text-[11px] uppercase tracking-wide text-muted-foreground">Dari</Label>
+            <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="h-9 w-[150px]" data-testid="expense-start-date" />
+          </div>
+          <div className="space-y-1">
+            <Label className="text-[11px] uppercase tracking-wide text-muted-foreground">Sampai</Label>
+            <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="h-9 w-[150px]" data-testid="expense-end-date" />
+          </div>
+          {(startDate || endDate) && (
+            <Button variant="ghost" size="sm" className="gap-1" onClick={() => { setStartDate(""); setEndDate(""); }} data-testid="expense-clear-range">
+              <X className="h-4 w-4" /> Reset
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Pintasan rentang cepat */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="flex items-center gap-1 text-xs text-muted-foreground"><CalendarRange className="h-3.5 w-3.5" /> Rentang cepat:</span>
+        {[
+          { label: "Hari ini", days: 0 },
+          { label: "7 hari", days: 7 },
+          { label: "30 hari", days: 30 },
+          { label: "Bulan ini", month: true },
+        ].map((r) => (
+          <button
+            key={r.label}
+            type="button"
+            onClick={() => {
+              const now = new Date();
+              if (r.month) {
+                const first = new Date(now.getFullYear(), now.getMonth(), 1);
+                setStartDate(first.toISOString().slice(0, 10));
+                setEndDate(now.toISOString().slice(0, 10));
+              } else {
+                const from = new Date(now);
+                from.setDate(from.getDate() - r.days);
+                setStartDate(from.toISOString().slice(0, 10));
+                setEndDate(now.toISOString().slice(0, 10));
+              }
+            }}
+            className="rounded-full border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground transition hover:border-primary hover:text-primary"
+            data-testid={`expense-range-${r.label.toLowerCase().replace(/\s+/g, "-")}`}
+          >
+            {r.label}
+          </button>
+        ))}
       </div>
 
       <div className="rounded-lg border border-border bg-card p-5">
@@ -168,6 +283,7 @@ export default function Expenses() {
               <th className="px-4 py-3">Tanggal</th>
               <th className="px-4 py-3">Kategori</th>
               <th className="px-4 py-3">Sumber Dana</th>
+              <th className="px-4 py-3">Penerima</th>
               <th className="px-4 py-3">Catatan</th>
               <th className="px-4 py-3 text-right">Nominal</th>
               <th className="px-4 py-3"></th>
@@ -177,26 +293,42 @@ export default function Expenses() {
             {filtered.map((e) => (
               <tr key={e.id} className="border-t border-border" data-testid={`expense-${e.id}`}>
                 <td className="px-4 py-3 whitespace-nowrap">{e.date}</td>
-                <td className="px-4 py-3"><span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium">{e.category}</span></td>
+                <td className="px-4 py-3">
+                  <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium">{e.category}</span>
+                  {e.entry_type && e.entry_type !== "expense" && (
+                    <span className="ml-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-600">
+                      {ENTRY_TYPES.find((t) => t.value === e.entry_type)?.label || e.entry_type}
+                    </span>
+                  )}
+                </td>
                 <td className="px-4 py-3"><span className="rounded-full border border-border px-2 py-0.5 text-xs font-medium">{e.source || "Tunai"}</span></td>
-                <td className="px-4 py-3 text-muted-foreground">{e.note || "-"}</td>
+                <td className="px-4 py-3 text-muted-foreground">{e.payee || "-"}</td>
+                <td className="px-4 py-3 text-muted-foreground">
+                  {e.note || "-"}
+                  {e.receipt_url && (
+                    <a href={e.receipt_url} target="_blank" rel="noreferrer" className="ml-1.5 inline-flex items-center gap-0.5 text-primary hover:underline" title="Lihat bukti nota">
+                      <Paperclip className="h-3 w-3" /> bukti
+                    </a>
+                  )}
+                </td>
                 <td className="px-4 py-3 text-right font-semibold">{rupiah(e.amount)}</td>
                 <td className="px-4 py-3 text-right">
                   <div className="flex justify-end gap-3">
+                    <button onClick={() => openEdit(e)} className="text-muted-foreground hover:text-foreground" title="Koreksi pengeluaran" data-testid={`edit-expense-${e.id}`}><Pencil className="h-4 w-4" /></button>
                     <button onClick={() => setVoucherTrx(e)} className="text-muted-foreground hover:text-foreground" title="Cetak / Buat gambar bukti" data-testid={`print-expense-${e.id}`}><Printer className="h-4 w-4" /></button>
                     <button onClick={() => del(e.id)} className="text-destructive" data-testid={`delete-expense-${e.id}`}><Trash2 className="h-4 w-4" /></button>
                   </div>
                 </td>
               </tr>
             ))}
-            {filtered.length === 0 && <tr><td colSpan={6} className="px-4 py-10 text-center text-muted-foreground">{term ? "Tidak ada pengeluaran cocok." : "Belum ada pengeluaran."}</td></tr>}
+            {filtered.length === 0 && <tr><td colSpan={7} className="px-4 py-10 text-center text-muted-foreground">{term || startDate || endDate ? "Tidak ada pengeluaran cocok." : "Belum ada pengeluaran."}</td></tr>}
           </tbody>
         </table>
       </div>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent data-testid="expense-dialog">
-          <DialogHeader><DialogTitle>Tambah Pengeluaran</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{editId ? "Koreksi Pengeluaran" : "Tambah Pengeluaran"}</DialogTitle></DialogHeader>
           <div className="space-y-4">
             <div className="space-y-1">
               <div className="flex items-center justify-between">
@@ -224,6 +356,46 @@ export default function Expenses() {
               </Select>
             </div>
             <div className="space-y-1"><Label>Catatan (opsional)</Label><Input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="cth: Beli tinta DTF 1L" data-testid="expense-note-input" /></div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <Label>Jenis Transaksi</Label>
+                <Select value={form.entry_type} onValueChange={(v) => setForm({ ...form, entry_type: v })}>
+                  <SelectTrigger data-testid="expense-entry-type-select"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {ENTRY_TYPES.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                <p className="text-[11px] text-muted-foreground">Hanya &quot;Biaya&quot; yang masuk laba rugi.</p>
+              </div>
+              <div className="space-y-1">
+                <Label>Penerima (opsional)</Label>
+                <Input value={form.payee} onChange={(e) => setForm({ ...form, payee: e.target.value })} placeholder="cth: Toko Tinta Jaya" data-testid="expense-payee-input" />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <Label>Bukti Nota (opsional)</Label>
+              <div className="flex items-center gap-2">
+                <label className="flex cursor-pointer items-center gap-2 rounded-md border border-border px-3 py-2 text-sm hover:bg-secondary">
+                  <Paperclip className="h-4 w-4" />
+                  {uploading ? "Mengunggah..." : form.receipt_url ? "Ganti bukti" : "Pilih gambar"}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => { pickReceipt(e.target.files?.[0]); e.target.value = ""; }}
+                    data-testid="expense-receipt-input"
+                  />
+                </label>
+                {form.receipt_url && (
+                  <>
+                    <a href={form.receipt_url} target="_blank" rel="noreferrer" className="text-xs text-primary hover:underline">Lihat</a>
+                    <button type="button" onClick={() => setForm({ ...form, receipt_url: "" })} className="text-xs text-destructive hover:underline">Hapus</button>
+                  </>
+                )}
+              </div>
+            </div>
           </div>
           <DialogFooter>
             <Button data-testid="expenses-button-1" variant="outline" onClick={() => setOpen(false)}>Batal</Button>

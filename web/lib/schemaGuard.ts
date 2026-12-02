@@ -294,6 +294,14 @@ export const ensureFinanceSchema = once(async () => {
   // Penanda stok sudah dikurangi untuk pesanan ini (idempoten).
   await addColumnIfMissing('orders', 'stock_deducted_at', 'DATETIME(0) NULL');
 
+  // expenses: bukti nota, penerima, dan jejak audit edit/hapus.
+  await addColumnIfMissing('expenses', 'receipt_url', 'TEXT NULL');
+  await addColumnIfMissing('expenses', 'payee', 'VARCHAR(160) NULL');
+  await addColumnIfMissing('expenses', 'updated_at', 'DATETIME(0) NULL');
+  await addColumnIfMissing('expenses', 'updated_by', 'VARCHAR(120) NULL');
+  await addColumnIfMissing('expenses', 'deleted_at', 'DATETIME(0) NULL');
+  await addColumnIfMissing('expenses', 'deleted_by', 'VARCHAR(120) NULL');
+
   // sales.customer_address — alamat pelanggan disalin saat transaksi supaya
   // invoice lama tetap menampilkan alamat seperti saat transaksi dibuat.
   await addColumnIfMissing('sales', 'customer_address', 'TEXT NULL');

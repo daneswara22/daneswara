@@ -24,7 +24,7 @@ export const GET = handle(async (req: NextRequest) => {
   if (endDate) finWhere.date.lte = endDate;
   const others = await prisma.other_income.findMany({ where: finWhere });
   const oiIn = (others || []).reduce((a, x) => a + x.amount, 0);
-  const expenses = await prisma.expenses.findMany({ where: finWhere });
+  const expenses = await prisma.expenses.findMany({ where: { ...finWhere, deleted_at: null } as any });
   const expByCat: Record<string, number> = {};
   for (const ex of expenses) expByCat[ex.category] = (expByCat[ex.category] || 0) + ex.amount;
   const expOut = (expenses || []).reduce((a, x) => a + x.amount, 0);
