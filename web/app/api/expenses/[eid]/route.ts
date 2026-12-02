@@ -1,4 +1,4 @@
-import { NextRequest } from 'next/server';
+﻿import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/db';
 import { requireRoles, logActivity } from '@/lib/auth';
 import { handle, readBody } from '@/lib/handler';
@@ -9,13 +9,13 @@ import { serializeExpense } from '@/lib/serializers';
 import { ensureFinanceSchema } from '@/lib/schemaGuard';
 
 /**
- * PUT /api/expenses/:id — koreksi pengeluaran.
+ * PUT /api/expenses/:id â€” koreksi pengeluaran.
  * Jejak audit disimpan di updated_at / updated_by, bukan menimpa user_name.
  */
 export const PUT = handle(async (req: NextRequest, ctx: { params: Promise<{ eid: string }> }) => {
   const { eid } = await ctx.params;
-  const user = await requireRoles(req, 'Owner', 'Manager');
   await ensureFinanceSchema();
+  const user = await requireRoles(req, 'Owner', 'Manager');
   const existing = await prisma.expenses.findFirst({
     where: { id: eid, tenant_id: user.tenant_id, deleted_at: null } as any,
   });
@@ -45,14 +45,14 @@ export const PUT = handle(async (req: NextRequest, ctx: { params: Promise<{ eid:
 });
 
 /**
- * DELETE /api/expenses/:id — soft delete.
+ * DELETE /api/expenses/:id â€” soft delete.
  * Baris tidak dihapus fisik supaya jejak audit tetap ada; hanya ditandai
  * deleted_at / deleted_by dan disembunyikan dari daftar & laporan.
  */
 export const DELETE = handle(async (req: NextRequest, ctx: { params: Promise<{ eid: string }> }) => {
   const { eid } = await ctx.params;
-  const user = await requireRoles(req, 'Owner', 'Manager');
   await ensureFinanceSchema();
+  const user = await requireRoles(req, 'Owner', 'Manager');
   const existing = await prisma.expenses.findFirst({
     where: { id: eid, tenant_id: user.tenant_id, deleted_at: null } as any,
   });

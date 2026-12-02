@@ -11,8 +11,13 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { handle } from '@/lib/handler';
+import { ensureFinanceSchema } from '@/lib/schemaGuard';
 
 export const GET = handle(async () => {
+  // Endpoint publik ini dipakai halaman tanpa login, jadi sekaligus menjadi
+  // pemicu migrasi kolom baru (guard butuh request tanpa auth agar jalan
+  // segera setelah deploy, bukan menunggu ada user yang login).
+  try { await ensureFinanceSchema(); } catch { /* jangan gagalkan halaman publik */ }
   let row: { business_name: string | null; logo: string | null } | null = null;
   try {
     row = await prisma.settings.findFirst({
