@@ -60,6 +60,14 @@ model expenses {
   // 'loan' (pinjaman/utang), 'receivable' (kasbon/piutang karyawan).
   // Hanya 'expense' yang masuk laba rugi.
   entry_type String   @default("expense") @db.VarChar(20)
+  // Bukti nota (URL R2) dan penerima pembayaran.
+  receipt_url String? @db.Text
+  payee       String? @db.VarChar(160)
+  // Jejak audit: siapa yang mengubah/menghapus dan kapan.
+  updated_at  DateTime? @db.DateTime(0)
+  updated_by  String?  @db.VarChar(120)
+  deleted_at  DateTime? @db.DateTime(0)
+  deleted_by  String?  @db.VarChar(120)
   created_at DateTime @db.DateTime(0)
 
   @@index([date], map: "ix_expenses_date")

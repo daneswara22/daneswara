@@ -25,7 +25,7 @@ export const GET = handle(async (req: NextRequest) => {
   if (endDate) finWhere.date.lte = endDate;
   // Hanya entri bertipe biaya/pendapatan yang masuk laba rugi.
   // Transfer kas, pinjaman, dan kasbon BUKAN biaya.
-  const expenses = await prisma.expenses.findMany({ where: { ...finWhere, entry_type: 'expense' } });
+  const expenses = await prisma.expenses.findMany({ where: { ...finWhere, entry_type: 'expense', deleted_at: null } as any });
   const others = await prisma.other_income.findMany({ where: { ...finWhere, entry_type: 'income' } });
 
   const byCat: Record<string, number> = {};

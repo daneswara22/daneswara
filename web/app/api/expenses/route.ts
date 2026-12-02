@@ -10,10 +10,11 @@ import { ensureFinanceSchema } from '@/lib/schemaGuard';
 
 export const GET = handle(async (req: NextRequest) => {
   const user = await requireRoles(req, 'Owner', 'Manager');
+  await ensureFinanceSchema();
   const url = new URL(req.url);
   const start = parseDate(url.searchParams.get('start'));
   const end = parseDate(url.searchParams.get('end'));
-  const where: any = { tenant_id: user.tenant_id };
+  const where: any = { tenant_id: user.tenant_id, deleted_at: null };
   if (start || end) where.date = {};
   if (start) where.date.gte = start;
   if (end) where.date.lte = end;
@@ -34,8 +35,10 @@ export const POST = handle(async (req: NextRequest) => {
       id: newId(), tenant_id: user.tenant_id, category: data.category, amount: data.amount,
       note: data.note || '', date: d, user_name: user.name || '', source: (data.source || 'Tunai').trim() || 'Tunai',
       entry_type: data.entry_type || 'expense',
+      receipt_url: data.receipt_url || null,
+      payee: data.payee || null,
       created_at: new Date(),
-    },
+    } as any,
   });
   await logActivity(user.tenant_id, user, 'Tambah Pengeluaran', `${data.category} - ${data.amount}`);
   return serializeExpense(row);

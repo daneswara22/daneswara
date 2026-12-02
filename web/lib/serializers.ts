@@ -236,6 +236,13 @@ export function serializeExpense(e: any) {
     source: e.source || 'Tunai',
     date: e.date instanceof Date ? e.date.toISOString().slice(0, 10) : String(e.date).slice(0, 10),
     user_name: e.user_name,
+    entry_type: e.entry_type || 'expense',
+    receipt_url: e.receipt_url || '',
+    payee: e.payee || '',
+    updated_at: toIso(e.updated_at),
+    updated_by: e.updated_by || '',
+    deleted_at: toIso(e.deleted_at),
+    deleted_by: e.deleted_by || '',
     created_at: toIso(e.created_at),
   };
 }
