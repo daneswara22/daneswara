@@ -29,6 +29,18 @@ export const GET = handle(async (req: NextRequest) => {
   if (channel && channel !== 'all') {
     where.OR = channel === 'manual' ? [{ sales_channel: 'manual' }, { sales_channel: null }] : [{ sales_channel: channel }];
   }
+  // Filter berdasarkan Sumber Penjualan (kolom `channel`: Toko/Shopee/Tokopedia/
+  // WhatsApp/Lainnya). Dipakai halaman Pesanan Kanal untuk memisahkan pesanan
+  // toko (masuk menu Pesanan) dari pesanan kanal lain.
+  const source = p('source').toLowerCase();
+  if (source && source !== 'all') {
+    where.channel = { equals: source, mode: 'insensitive' };
+  }
+  // `exclude_source=toko` dipakai menu Pesanan: hanya pesanan sumber Toko.
+  const excludeSource = p('exclude_source').toLowerCase();
+  if (excludeSource) {
+    where.NOT = { channel: { equals: excludeSource, mode: 'insensitive' } };
+  }
   if (status) where.status = status;
   if (internalStatus) where.internal_status = internalStatus;
   // Pesanan lama belum punya payment_status -> turunkan dari sisa tagihan.

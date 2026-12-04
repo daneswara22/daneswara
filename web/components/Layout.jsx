@@ -68,7 +68,6 @@ const NAV = [
     label: "Sales Channel",
     icon: Store,
     children: [
-      { to: "/app/sales-channels", label: "Kanal Penjualan", icon: Store, roles: ["Owner", "Manager"] },
       { to: "/app/kanal-pesanan", label: "Pesanan Kanal", icon: ShoppingBag, roles: ["Owner", "Manager", "Kasir"] },
       {
         key: "merchandise",
@@ -95,7 +94,15 @@ const NAV = [
     ],
   },
   { to: "/app/pengguna", label: "Pengguna", icon: UsersIcon, roles: ["Owner", "Manager"] },
-  { to: "/app/pengaturan", label: "Pengaturan", icon: SettingsIcon, roles: ["Owner", "Manager", "Kasir"] },
+  {
+    key: "pengaturan",
+    label: "Pengaturan",
+    icon: SettingsIcon,
+    children: [
+      { to: "/app/pengaturan", label: "Toko & Printer", icon: SettingsIcon, roles: ["Owner", "Manager", "Kasir"], end: true },
+      { to: "/app/sales-channels", label: "Kanal Penjualan", icon: Store, roles: ["Owner", "Manager"] },
+    ],
+  },
 ];
 
 const BADGE_TESTID = {

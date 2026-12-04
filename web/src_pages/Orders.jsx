@@ -44,10 +44,15 @@ const CHANNEL_FILTERS = [
   { value: "manual", label: "Manual / Toko" },
 ];
 
-// Halaman "Pesanan Kanal" hanya menampilkan pesanan marketplace (Shopee) dan Custom Tees.
+// Halaman "Pesanan Kanal": tab mengikuti Sumber Penjualan yang dipilih kasir
+// saat menyimpan draft di POS (Toko/Shopee/Tokopedia/WhatsApp/Lainnya).
+// Pesanan sumber Toko tetap di menu Pesanan, bukan di sini.
 const CHANNEL_VIEW_FILTERS = [
   { value: "all", label: "Semua Kanal" },
   { value: "shopee", label: "Shopee" },
+  { value: "tokopedia", label: "Tokopedia" },
+  { value: "whatsapp", label: "WhatsApp" },
+  { value: "lainnya", label: "Lainnya" },
   { value: "custom-tees", label: "Custom Tees" },
 ];
 
@@ -142,9 +147,21 @@ export default function Orders({ channelView = false }) {
 
   const load = () => {
     const p = new URLSearchParams();
-    // Di halaman kanal, pesanan POS/toko & website tidak ditampilkan.
-    if (channelView) p.set("sales_channel", "shopee");
-    else if (channel !== "all") p.set("sales_channel", channel);
+    if (channelView) {
+      // Pesanan Kanal: pisahkan berdasarkan Sumber Penjualan. Pesanan sumber
+      // Toko tidak ditampilkan di sini karena sudah ada di menu Pesanan.
+      if (channel === "custom-tees") {
+        p.set("sales_channel", "custom-tees");
+      } else if (channel === "all") {
+        p.set("exclude_source", "toko");
+      } else {
+        p.set("source", channel);
+      }
+    } else {
+      // Menu Pesanan: hanya pesanan sumber Toko.
+      p.set("source", "toko");
+      if (channel !== "all") p.set("sales_channel", channel);
+    }
     if (payment !== "all") p.set("payment_status", payment);
     if (dateFrom) p.set("date_from", dateFrom);
     if (dateTo) p.set("date_to", dateTo);
