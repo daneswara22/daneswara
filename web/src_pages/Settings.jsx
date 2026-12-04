@@ -19,6 +19,7 @@ import {
 export default function Settings() {
   const { user } = useAuth();
   const [form, setForm] = useState({ business_name: "", address: "", phone: "", currency: "Rp", tax_rate: 0, receipt_footer: "", print_mode: "desktop", paper_width: "58", printers: [], active_printer: "" });
+  const [settingsTab, setSettingsTab] = useState("toko");
   const [btName, setBtName] = useState(getPrinterName());
   const [btStatus, setBtStatus] = useState(getPrinterStatus() || (isPrinterConnected() ? "connected" : "disconnected"));
   const [btError, setBtError] = useState(getPrinterError());
@@ -220,6 +221,57 @@ export default function Settings() {
         <h1 className="font-display text-3xl font-bold tracking-tight">Pengaturan</h1>
       </div>
 
+      {/* Sub-menu Pengaturan: dipisah agar tiap bagian mudah ditemukan. */}
+      <div className="flex flex-wrap gap-2 border-b border-border pb-2" data-testid="settings-tabs">
+        {[
+          { key: "toko", label: "Toko & Printer", icon: Store, roles: ["Owner", "Manager", "Kasir"] },
+          { key: "kanal", label: "Kanal Penjualan", icon: Store, roles: ["Owner", "Manager"] },
+        ]
+          .filter((t) => t.roles.includes(user?.role))
+          .map((t) => {
+            const active = settingsTab === t.key;
+            return (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => setSettingsTab(t.key)}
+                data-testid={`settings-tab-${t.key}`}
+                className={`flex items-center gap-1.5 rounded-md px-3.5 py-2 text-sm font-semibold transition ${
+                  active ? "bg-primary text-primary-foreground shadow-sm" : "bg-secondary text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <t.icon className="h-4 w-4" /> {t.label}
+              </button>
+            );
+          })}
+      </div>
+
+      {settingsTab === "kanal" && (user?.role === "Owner" || user?.role === "Manager") && (
+        <div className="rounded-lg border border-border bg-card p-6" data-testid="settings-channel-tab">
+          <div className="mb-2 flex items-center gap-2">
+            <Store className="h-5 w-5 text-primary" />
+            <h3 className="font-display text-lg font-semibold">Kanal Penjualan</h3>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Integrasi marketplace (Shopee dan lainnya). Bagian ini <b>belum diaktifkan</b> — sementara pesanan
+            marketplace dicatat manual lewat menu <b>Sales Channel → Pesanan Kanal</b>.
+          </p>
+          <div className="mt-4 rounded-md border border-dashed border-border bg-secondary/40 p-3 text-xs text-muted-foreground">
+            Status: <b>belum aktif</b>. Hubungi pengembang bila ingin mengaktifkan integrasi otomatis.
+          </div>
+          <Button
+            variant="outline"
+            className="mt-4 gap-2"
+            onClick={() => { window.location.href = "/app/sales-channels"; }}
+            data-testid="settings-open-sales-channels"
+          >
+            <Store className="h-4 w-4" /> Buka halaman Kanal Penjualan
+          </Button>
+        </div>
+      )}
+
+      {settingsTab === "toko" && (
+      <>
       {/* Outlet info — Owner/Manager only */}
       {(user?.role === "Owner" || user?.role === "Manager") && (
       <div className="rounded-lg border border-border bg-card p-6">
@@ -237,27 +289,6 @@ export default function Settings() {
         </div>
         <Button onClick={save} className="mt-6 gap-2" data-testid="save-settings-button"><Save className="h-4 w-4" /> Simpan Perubahan</Button>
       </div>
-      )}
-
-      {/* Sales Channels — pintu masuk integrasi marketplace */}
-      {(user?.role === "Owner" || user?.role === "Manager") && (
-        <div className="rounded-lg border border-border bg-card p-6" data-testid="settings-sales-channels-card">
-          <div className="mb-2 flex items-center gap-2">
-            <Store className="h-5 w-5 text-primary" />
-            <h3 className="font-display text-lg font-semibold">Sales Channels</h3>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Hubungkan Shopee Seller (dan nanti marketplace lain) supaya seluruh pesanannya masuk ke sistem pesanan ini.
-          </p>
-          <Button
-            variant="outline"
-            className="mt-4 gap-2"
-            onClick={() => { window.location.href = "/app/sales-channels"; }}
-            data-testid="settings-open-sales-channels"
-          >
-            <Store className="h-4 w-4" /> Buka Sales Channels → Shopee
-          </Button>
-        </div>
       )}
 
       {/* Printer settings */}
@@ -474,6 +505,8 @@ export default function Settings() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      </>
+      )}
     </div>
   );
 }
