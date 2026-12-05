@@ -8,6 +8,21 @@ import { customOrderInputSchema } from '@/lib/schemas';
 import { serializeOrder } from '@/lib/serializers';
 import { createTaskForOrder } from '@/lib/tasks';
 
+/**
+ * Varian nilai kolom `channel` per sumber penjualan.
+ *
+ * MariaDB tidak mendukung `mode: 'insensitive'` di Prisma, jadi pencocokan
+ * dilakukan dengan daftar nilai eksplisit. Pesanan lama bisa punya channel
+ * NULL — dianggap Toko supaya tetap muncul di menu Pesanan.
+ */
+const SOURCE_VARIANTS: Record<string, string[]> = {
+  toko: ['Toko', 'toko', 'TOKO', 'Manual', 'manual'],
+  shopee: ['Shopee', 'shopee', 'SHOPEE'],
+  tokopedia: ['Tokopedia', 'tokopedia', 'TOKOPEDIA'],
+  whatsapp: ['WhatsApp', 'whatsapp', 'WHATSAPP', 'Wa', 'WA'],
+  lainnya: ['Lainnya', 'lainnya', 'LAINNYA', 'Lain', 'lain'],
+};
+
 export const GET = handle(async (req: NextRequest) => {
   const user = await getCurrentUser(req);
   const tid = user.tenant_id;
@@ -26,20 +41,39 @@ export const GET = handle(async (req: NextRequest) => {
 
   const where: any = { tenant_id: tid };
   // Pesanan lama (POS/toko) tidak punya sales_channel -> dianggap 'manual'.
+  // Ditaruh di AND agar tidak bertabrakan dengan filter OR lain di bawah.
   if (channel && channel !== 'all') {
-    where.OR = channel === 'manual' ? [{ sales_channel: 'manual' }, { sales_channel: null }] : [{ sales_channel: channel }];
+    const ors = channel === 'manual'
+      ? [{ sales_channel: 'manual' }, { sales_channel: null }]
+      : [{ sales_channel: channel }];
+    where.AND = [...(where.AND || []), { OR: ors }];
   }
   // Filter berdasarkan Sumber Penjualan (kolom `channel`: Toko/Shopee/Tokopedia/
   // WhatsApp/Lainnya). Dipakai halaman Pesanan Kanal untuk memisahkan pesanan
   // toko (masuk menu Pesanan) dari pesanan kanal lain.
+  //
+  // Catatan: MariaDB tidak mendukung `mode: 'insensitive'` di Prisma, jadi
+  // pencocokan memakai `equals` biasa. Nilai channel disimpan konsisten oleh
+  // POS ("Toko", "Shopee", dst). Pesanan lama bisa punya channel NULL —
+  // dianggap Toko.
   const source = p('source').toLowerCase();
   if (source && source !== 'all') {
-    where.channel = { equals: source, mode: 'insensitive' };
+    const variants = SOURCE_VARIANTS[source] || [source];
+    const ors: any[] = variants.map((v) => ({ channel: v }));
+    // Pesanan lama tanpa channel dianggap Toko.
+    if (source === 'toko') ors.push({ channel: null });
+    where.AND = [...(where.AND || []), { OR: ors }];
   }
-  // `exclude_source=toko` dipakai menu Pesanan: hanya pesanan sumber Toko.
+  // `exclude_source=toko` dipakai halaman Pesanan Kanal: hanya pesanan yang
+  // punya sumber selain Toko. Pesanan NULL dianggap Toko, jadi ikut dikecualikan.
   const excludeSource = p('exclude_source').toLowerCase();
   if (excludeSource) {
-    where.NOT = { channel: { equals: excludeSource, mode: 'insensitive' } };
+    const variants = SOURCE_VARIANTS[excludeSource] || [excludeSource];
+    where.AND = [
+      ...(where.AND || []),
+      { channel: { not: null } },
+      { NOT: { channel: { in: variants } } },
+    ];
   }
   if (status) where.status = status;
   if (internalStatus) where.internal_status = internalStatus;
