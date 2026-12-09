@@ -17,7 +17,7 @@ import { safeJsonParse } from '@/lib/business';
  */
 export const POST = handle(async (req: NextRequest, ctx: { params: Promise<{ oid: string }> }) => {
   const { oid } = await ctx.params;
-  const user = await requireRoles(req, 'Owner', 'Manager', 'Gudang');
+  const user = await requireRoles(req, 'Owner', 'Manager', 'Gudang', 'Kasir');
   const tid = user.tenant_id;
 
   const order = await prisma.orders.findFirst({ where: { id: oid, tenant_id: tid } });
