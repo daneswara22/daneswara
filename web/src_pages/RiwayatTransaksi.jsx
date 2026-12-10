@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { NotaDialog } from "@/components/NotaDialog";
-import { Search, Receipt, Printer, X, CalendarRange, ListOrdered, Wallet, PieChart } from "lucide-react";
+import { Search, Receipt, Printer, X, CalendarRange, ListOrdered, Wallet, PieChart, ChevronRight } from "lucide-react";
 
 // Tab khusus admin. Kasir hanya melihat tab List Transaksi.
 const TABS = [
@@ -29,6 +29,9 @@ export default function RiwayatTransaksi() {
   const [cashier, setCashier] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
+  // Filter kategori pengeluaran — diisi saat baris "Pengeluaran per Kategori"
+  // di tab Rangkuman diklik, lalu tab Pengeluaran dibuka.
+  const [expenseCategory, setExpenseCategory] = useState("all");
 
   useEffect(() => {
     api.get("/sales?limit=1000").then((r) => setSales(r.data));
@@ -73,10 +76,18 @@ export default function RiwayatTransaksi() {
       const d = String(e.date || "").slice(0, 10);
       if (dateFrom && d < dateFrom) return false;
       if (dateTo && d > dateTo) return false;
+      if (expenseCategory !== "all" && (e.category || "") !== expenseCategory) return false;
       if (term && !`${e.category || ""} ${e.note || ""} ${e.payee || ""}`.toLowerCase().includes(term)) return false;
       return true;
     });
-  }, [expenses, dateFrom, dateTo, term]);
+  }, [expenses, dateFrom, dateTo, term, expenseCategory]);
+
+  // Daftar kategori pengeluaran untuk dropdown filter.
+  const expenseCategories = useMemo(() => {
+    const set = new Set();
+    (expenses || []).forEach((e) => { if (e.category) set.add(e.category); });
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [expenses]);
 
   const totalAmount = filtered.reduce((a, s) => a + Number(s.total || 0), 0);
   // Laba kotor = harga jual - harga pokok, dihitung dari baris yang tampil.
@@ -87,8 +98,14 @@ export default function RiwayatTransaksi() {
   const netProfit = totalProfit - totalExpense;
   const margin = totalAmount > 0 ? (totalProfit / totalAmount) * 100 : 0;
 
-  const hasFilter = term || source !== "all" || cashier !== "all" || dateFrom || dateTo;
-  const resetFilter = () => { setQ(""); setSource("all"); setCashier("all"); setDateFrom(""); setDateTo(""); };
+  const hasFilter = term || source !== "all" || cashier !== "all" || dateFrom || dateTo || expenseCategory !== "all";
+  const resetFilter = () => { setQ(""); setSource("all"); setCashier("all"); setDateFrom(""); setDateTo(""); setExpenseCategory("all"); };
+
+  // Klik baris kategori di tab Rangkuman -> buka tab Pengeluaran dengan filter.
+  const openExpenseCategory = (category) => {
+    setExpenseCategory(category);
+    setTab("pengeluaran");
+  };
 
   const visibleTabs = TABS.filter((t) => !t.adminOnly || isAdmin);
 
@@ -171,6 +188,18 @@ export default function RiwayatTransaksi() {
                 </Select>
               </div>
             </>
+          )}
+          {tab === "pengeluaran" && (
+            <div className="space-y-1">
+              <Label className="text-[11px] uppercase tracking-wide text-muted-foreground">Kategori</Label>
+              <Select value={expenseCategory} onValueChange={setExpenseCategory}>
+                <SelectTrigger className="h-9 w-[190px]" data-testid="riwayat-expense-category-filter"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Semua Kategori</SelectItem>
+                  {expenseCategories.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
           )}
           <div className="space-y-1">
             <Label className="text-[11px] uppercase tracking-wide text-muted-foreground">Dari</Label>
@@ -278,7 +307,23 @@ export default function RiwayatTransaksi() {
 
       {/* ---------- TAB: List Pengeluaran (admin) ---------- */}
       {tab === "pengeluaran" && isAdmin && (
-        <div className="overflow-x-auto rounded-lg border border-border">
+        <div className="space-y-3">
+          {expenseCategory !== "all" && (
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-sm" data-testid="riwayat-expense-active-filter">
+              <span className="text-muted-foreground">Menampilkan kategori:</span>
+              <span className="font-semibold">{expenseCategory}</span>
+              <span className="text-xs text-muted-foreground">({filteredExpenses.length} catatan · {rupiah(totalExpense)})</span>
+              <button
+                type="button"
+                onClick={() => setExpenseCategory("all")}
+                className="ml-auto flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-primary hover:bg-primary/10"
+                data-testid="riwayat-expense-clear-category"
+              >
+                <X className="h-3.5 w-3.5" /> Tampilkan semua
+              </button>
+            </div>
+          )}
+          <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full min-w-[720px] text-sm" data-testid="riwayat-expense-table">
             <thead className="bg-secondary/60 text-left text-xs uppercase tracking-wider text-muted-foreground">
               <tr>
@@ -319,6 +364,7 @@ export default function RiwayatTransaksi() {
               </tfoot>
             )}
           </table>
+          </div>
         </div>
       )}
 
@@ -396,9 +442,10 @@ export default function RiwayatTransaksi() {
             </div>
           </div>
 
-          {/* Rincian pengeluaran per kategori */}
+          {/* Rincian pengeluaran per kategori — klik untuk lihat detail */}
           <div className="rounded-xl border border-border bg-card p-4">
-            <div className="mb-3 text-sm font-bold">Pengeluaran per Kategori</div>
+            <div className="mb-1 text-sm font-bold">Pengeluaran per Kategori</div>
+            <p className="mb-3 text-xs text-muted-foreground">Klik salah satu kategori untuk melihat rincian transaksinya.</p>
             <div className="space-y-2">
               {Object.entries(
                 filteredExpenses.reduce((acc, e) => {
@@ -411,11 +458,18 @@ export default function RiwayatTransaksi() {
               )
                 .sort((a, b) => b[1].total - a[1].total)
                 .map(([name, v]) => (
-                  <div key={name} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-secondary/40 px-3 py-2 text-sm">
+                  <button
+                    key={name}
+                    type="button"
+                    onClick={() => openExpenseCategory(name)}
+                    className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg bg-secondary/40 px-3 py-2 text-left text-sm transition hover:bg-secondary hover:ring-1 hover:ring-primary/40"
+                    data-testid={`sum-expense-cat-${name}`}
+                  >
                     <span className="font-medium">{name}</span>
                     <span className="text-xs text-muted-foreground">{v.count} catatan</span>
                     <span className="font-semibold text-destructive">{rupiah(v.total)}</span>
-                  </div>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  </button>
                 ))}
               {filteredExpenses.length === 0 && <div className="py-6 text-center text-sm text-muted-foreground">Belum ada pengeluaran pada rentang ini.</div>}
             </div>
