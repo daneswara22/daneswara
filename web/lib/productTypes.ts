@@ -13,11 +13,40 @@
 export const SIZE_REGIONS = ['Asia / Local Size', 'Eropa / USA'] as const;
 
 /** Urutan ukuran standar dipakai sebagai fallback pengurutan size chart. */
-export const SIZE_ORDER = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL', '6XL'];
+export const SIZE_ORDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL', '6XL'];
 
+/**
+ * Peringkat ukuran untuk pengurutan: S < M < L < XL < XXL < XXXL < 4XL ...
+ * "XXL" dan "2XL" dianggap sama, begitu juga "XXXL" dan "3XL", sehingga nama
+ * produk lama (XXL) dan baru (2XL) tetap berurutan benar.
+ */
 export function sizeRank(label: string): number {
-  const i = SIZE_ORDER.indexOf(String(label || '').toUpperCase());
-  return i === -1 ? 999 : i;
+  const s = String(label || '').toUpperCase().replace(/\s+/g, '');
+  if (!s) return 999;
+  const i = SIZE_ORDER.indexOf(s);
+  if (i >= 0) return i;
+  // XXL/XXXL/XXXXL -> 2XL/3XL/4XL
+  if (/^X+L$/.test(s)) {
+    const asNum = `${s.length - 1}XL`;
+    const j = SIZE_ORDER.indexOf(asNum);
+    return j >= 0 ? j : 800;
+  }
+  const num = Number(s.replace(/[^0-9]/g, ''));
+  if (!Number.isNaN(num) && num > 0) return 100 + num;
+  return 850;
+}
+
+/**
+ * Ambil ukuran dari nama produk, mis. "STC 24S Premium Black L" -> "L",
+ * "Merch 3XL" -> "3XL". Ukuran biasanya token terakhir.
+ */
+export function sizeFromName(name: string): string {
+  const tokens = String(name || '').trim().split(/\s+/);
+  for (let i = tokens.length - 1; i >= 0; i -= 1) {
+    const t = tokens[i].toUpperCase();
+    if (SIZE_ORDER.includes(t) || /^\d+XL$/.test(t) || /^X+L$/.test(t)) return tokens[i];
+  }
+  return '';
 }
 
 /** Ubah nama produk menjadi slug aman untuk `product_key`. */

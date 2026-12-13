@@ -1,11 +1,15 @@
 import { useEffect, useState } from "react";
 import api, { rupiah, formatApiError } from "@/lib/api";
+import { useAuth } from "@/context/AuthContext";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { ChevronDown, ChevronRight, Loader2, Store, Truck, User, Package, Shirt } from "lucide-react";
+import { ChevronDown, ChevronRight, Loader2, Store, Truck, User, Package, Shirt, PackageMinus, PackageCheck } from "lucide-react";
 import { toast } from "sonner";
 
 const fmt = (iso) => (iso ? new Date(iso).toLocaleString("id-ID") : "—");
+
+/** Peran yang boleh mengurangi stok fisik dari form pesanan. */
+const STOCK_ROLES = ["Owner", "Manager", "Gudang", "Kasir"];
 
 function Row({ label, value, testid }) {
   return (
@@ -32,22 +36,56 @@ function Section({ title, icon: Icon, children }) {
  * pengiriman, status asli marketplace, dan bagian "Data Mentah" yang bisa
  * dibuka-tutup (untuk debugging, tidak ditonjolkan).
  */
-export function OrderDetailDialog({ orderId, onClose }) {
+export function OrderDetailDialog({ orderId, onClose, onChanged }) {
+  const { user } = useAuth();
   const [data, setData] = useState(null);
   const [rawOpen, setRawOpen] = useState(false);
+  const [deducting, setDeducting] = useState(false);
 
-  useEffect(() => {
-    setData(null);
-    setRawOpen(false);
+  const load = () => {
     if (!orderId) return;
     api
       .get(`/orders/${orderId}`)
       .then((r) => setData(r.data))
       .catch((e) => toast.error(formatApiError(e.response?.data?.detail)));
+  };
+
+  useEffect(() => {
+    setData(null);
+    setRawOpen(false);
+    load();
   }, [orderId]);
 
   const o = data;
   const isShopee = o?.sales_channel === "shopee";
+  const canDeductStock = STOCK_ROLES.includes(user?.role);
+
+  // Kurangi stok fisik sesuai item pesanan. Sama dengan tombol di kartu
+  // pesanan, tapi bisa dijalankan langsung dari form/detail pesanan.
+  const deductStock = async () => {
+    const items = (o?.items || []).filter((i) => i.product_id && Number(i.qty) > 0);
+    if (!items.length) return toast.error("Pesanan ini tidak punya item produk yang bisa dikurangi stoknya");
+    const totalQty = items.reduce((s, i) => s + Number(i.qty || 0), 0);
+    const ok = window.confirm(
+      `Kurangi stok fisik untuk pesanan ${o.order_number}?\n\n` +
+      `${items.length} produk · ${totalQty} pcs akan dikurangi dari stok.\n` +
+      `Tindakan ini hanya bisa dilakukan sekali per pesanan.`,
+    );
+    if (!ok) return;
+    setDeducting(true);
+    try {
+      const { data: res } = await api.post(`/orders/${o.id}/deduct-stock`);
+      const applied = (res.applied || []).length;
+      const skipped = (res.skipped || []).length;
+      toast.success(`Stok dikurangi: ${applied} produk${skipped ? `, ${skipped} dilewati` : ""}`);
+      load();
+      onChanged?.();
+    } catch (e) {
+      toast.error(formatApiError(e.response?.data?.detail));
+    } finally {
+      setDeducting(false);
+    }
+  };
 
   return (
     <Dialog open={!!orderId} onOpenChange={(v) => { if (!v) onClose(); }}>
@@ -167,8 +205,31 @@ export function OrderDetailDialog({ orderId, onClose }) {
               </div>
             )}
 
-            <div className="flex justify-end">
-              <Button variant="outline" onClick={onClose} data-testid="detail-close">Tutup</Button>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {canDeductStock && (
+                <Button
+                  variant="outline"
+                  className={`gap-2 ${o.stock_deducted_at ? "border-emerald-500/40 text-emerald-600" : ""}`}
+                  onClick={deductStock}
+                  disabled={deducting || !!o.stock_deducted_at}
+                  title={
+                    o.stock_deducted_at
+                      ? `Stok sudah dikurangi ${fmt(o.stock_deducted_at)}`
+                      : "Kurangi stok fisik sesuai item pesanan"
+                  }
+                  data-testid="detail-deduct-stock"
+                >
+                  {deducting ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : o.stock_deducted_at ? (
+                    <PackageCheck className="h-4 w-4" />
+                  ) : (
+                    <PackageMinus className="h-4 w-4" />
+                  )}
+                  {o.stock_deducted_at ? "Stok Dikurangi" : "Kurangi Stok"}
+                </Button>
+              )}
+              <Button variant="outline" onClick={onClose} data-testid="detail-close" className="ml-auto">Tutup</Button>
             </div>
           </div>
         )}

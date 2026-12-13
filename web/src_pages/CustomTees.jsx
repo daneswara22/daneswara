@@ -18,8 +18,11 @@ import {
   Minus, Plus, RotateCcw, RotateCw, ArrowRight, Trash2, X, Move, Copy,
   Bold, Italic, AlignLeft, AlignCenter, AlignRight, Search, Loader2,
   ArrowUp, ArrowDown, ChevronsUp, ChevronsDown, ClipboardList, Send, CheckCircle2,
-  Home, LayoutDashboard, MessageCircle, BadgeCheck, Headset, Info as InfoIcon,
+  Home, LayoutDashboard, MessageCircle, BadgeCheck, Info as InfoIcon,
 } from "lucide-react";
+import { ChatMascot } from "@/components/ChatMascot";
+import { renderCustomTeeOrderPng } from "@/lib/customTeePreview";
+import { shareOrDownload } from "@/lib/captureImage";
 
 /* ---------- gambar mockup kaos (WebP ringan) per tampilan ---------- */
 const MOCKUPS = {
@@ -321,6 +324,13 @@ export default function CustomTees({ publicMode = false, canManageFonts: canMana
       custom: true,
     }));
     return [...FONTS, ...extra];
+  }, [customFonts]);
+
+  /** Peta family CSS -> nama font yang mudah dibaca (untuk ringkasan aset). */
+  const fontNameByFamily = useMemo(() => {
+    const map = {};
+    customFonts.forEach((f) => { map[f.family] = f.name; });
+    return map;
   }, [customFonts]);
 
   const canvasRef = useRef(null);
@@ -1476,6 +1486,7 @@ export default function CustomTees({ publicMode = false, canManageFonts: canMana
           open={ordersOpen}
           onClose={() => { setOrdersOpen(false); refreshOrderCount(); }}
           onCountChange={refreshOrderCount}
+          fontNameByFamily={fontNameByFamily}
         />
       )}    </div>
   );
@@ -2048,8 +2059,8 @@ function CsNoticeCard() {
         </div>
       </div>
       <div className="flex items-start gap-3 px-4 py-4">
-        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-white">
-          <Headset className="h-4 w-4" />
+        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-900">
+          <ChatMascot variant="face" size={32} alt="" />
         </span>
         <p className="text-sm leading-relaxed text-zinc-700">
           Tim <span className="font-semibold text-zinc-900">Customer Service</span> kami akan segera menghubungi Anda
@@ -2095,12 +2106,19 @@ function Field({ label, value, onChange, error, testid, placeholder }) {
 /* =========================================================================
    ADMIN: daftar pesanan Custom Tees + detail desain lengkap.
    ========================================================================= */
-function OrdersModal({ open, onClose, onCountChange }) {
+function OrdersModal({ open, onClose, onCountChange, fontNameByFamily = {} }) {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
   const [detail, setDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
+  const [previewingId, setPreviewingId] = useState(null);
+  const [settings, setSettings] = useState({});
+
+  useEffect(() => {
+    if (!open) return;
+    api.get("/settings").then((r) => setSettings(r.data || {})).catch(() => {});
+  }, [open]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -2159,6 +2177,34 @@ function OrdersModal({ open, onClose, onCountChange }) {
     }
   };
 
+  /**
+   * Preview Pesanan: simpan ringkasan (tampilan orderan + detail + aset font &
+   * clip art dari website Daneswara) sebagai satu file PNG.
+   */
+  const previewOrder = async (row) => {
+    setPreviewingId(row.id);
+    try {
+      // Detail lengkap dibutuhkan untuk data desain (objek per sisi).
+      const { data } = await api.get(`/custom-tees/orders/${row.id}`);
+      let mockups = [];
+      try {
+        const mk = await api.get(`/public/mockups?product_key=${encodeURIComponent(data.product_key || "")}`);
+        mockups = Array.isArray(mk.data) ? mk.data : [];
+      } catch { mockups = []; }
+      const blob = await renderCustomTeeOrderPng(data, { settings, mockups, fontNameByFamily });
+      const fname = `preview-pesanan-${data.order_code || row.order_code || "custom-tees"}.png`;
+      const res = await shareOrDownload(blob, fname, {
+        title: "Preview Pesanan Custom Tees",
+        text: `Preview pesanan ${data.order_code || ""}`.trim(),
+      });
+      if (res === "downloaded") toast.success("Preview pesanan diunduh sebagai PNG");
+    } catch (e) {
+      toast.error(formatApiError(e?.response?.data?.detail) || e?.message || "Gagal membuat preview pesanan");
+    } finally {
+      setPreviewingId(null);
+    }
+  };
+
   const design = detail?.design || null;
   const views = design?.views || {};
   const detailColor = design?.color || { name: detail?.color_name, hex: detail?.color_hex };
@@ -2175,6 +2221,17 @@ function OrdersModal({ open, onClose, onCountChange }) {
             <p className="text-[12px] text-zinc-500">{rows.length} pesanan masuk</p>
           </div>
           <div className="flex items-center gap-2">
+            {detail && (
+              <button
+                onClick={() => previewOrder(detail)}
+                disabled={previewingId === detail.id}
+                data-testid="order-detail-preview"
+                className="flex items-center gap-1.5 rounded-lg border border-zinc-900 bg-zinc-900 px-3 py-1.5 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-60"
+              >
+                {previewingId === detail.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImageIcon className="h-4 w-4" />}
+                Preview Pesanan
+              </button>
+            )}
             {detail && (
               <button
                 onClick={() => setDetail(null)}
@@ -2342,6 +2399,16 @@ function OrdersModal({ open, onClose, onCountChange }) {
                           className="rounded-lg border border-zinc-300 px-3 py-1 text-xs font-semibold text-zinc-700 hover:bg-zinc-50"
                         >
                           Lihat Desain
+                        </button>
+                        <button
+                          onClick={() => previewOrder(r)}
+                          disabled={previewingId === r.id}
+                          title="Simpan preview pesanan sebagai PNG"
+                          data-testid={`order-preview-${r.order_code}`}
+                          className="flex items-center gap-1 rounded-lg border border-zinc-900 bg-zinc-900 px-2.5 py-1 text-xs font-semibold text-white hover:bg-zinc-800 disabled:opacity-60"
+                        >
+                          {previewingId === r.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImageIcon className="h-3.5 w-3.5" />}
+                          Preview
                         </button>
                         <button
                           onClick={() => deleteOrder(r)}

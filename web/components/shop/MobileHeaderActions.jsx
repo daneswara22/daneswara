@@ -9,7 +9,8 @@
  */
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { MessageCircle, ShoppingCart } from 'lucide-react';
+import { ShoppingCart } from 'lucide-react';
+import { ChatMascot } from '@/components/ChatMascot';
 import { cartCount, CART_EVENT } from '@/lib/shopCart';
 
 const BODY_CLASS = 'dp-has-mobile-bar';
@@ -44,7 +45,7 @@ export default function MobileHeaderActions({ tone = 'dark', showCart = true }) 
         data-testid="header-chat"
         className={`p-1.5 ${color}`}
       >
-        <MessageCircle size={21} />
+        <ChatMascot variant="face" size={26} alt="" />
       </button>
       {showCart && (
         <Link href="/keranjang" aria-label="Keranjang" data-testid="header-cart" className={`relative p-1.5 ${color}`}>

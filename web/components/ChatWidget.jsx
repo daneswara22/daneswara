@@ -12,8 +12,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import {
-  MessageCircle, X, Send, Copy, Check, Loader2, Ticket, ArrowLeft, Smile, RefreshCw,
+  X, Send, Copy, Check, Loader2, Ticket, ArrowLeft, Smile, RefreshCw,
 } from 'lucide-react';
+import { ChatMascot } from '@/components/ChatMascot';
 
 const STORE_KEY = 'dnsw_chat_ticket';
 const EMOJIS = ['\u{1F604}', '\u{1F44D}', '\u{1F64F}', '\u2764\uFE0F', '\u{1F525}', '\u{1F440}', '\u{1F389}', '\u{1F914}'];
@@ -73,7 +74,11 @@ export default function ChatWidget() {
   // menutupi panel Produk di kiri. Panel chat ikut di kanan.
   const buttonPos = onDesigner ? 'bottom-[136px] right-3 md:bottom-[84px] md:right-4' : 'bottom-5 right-5';
   const panelPos = onDesigner ? 'bottom-[196px] right-3 md:bottom-[152px] md:right-4' : 'bottom-24 right-4';
-  const buttonShape = onDesigner ? 'h-12 w-12 justify-center' : 'h-14 px-4';
+  // Ukuran tombol menyesuaikan halaman: di desainer lebih kecil (48px) supaya
+  // tidak menutupi bilah alat, di halaman publik 56px. Ikon maskot selalu
+  // 8–10px lebih kecil dari tombol agar tidak menyentuh tepi/label.
+  const buttonSize = onDesigner ? 'h-12 w-12' : 'h-14 px-3';
+  const mascotSize = onDesigner ? 40 : 44;
 
   // Ingat kode tiket di perangkat ini.
   useEffect(() => {
@@ -224,11 +229,15 @@ export default function ChatWidget() {
         data-testid="chat-widget-button"
         aria-label="Customer Live Chat Daneswara"
         title="Customer Live Chat"
-        className={`fixed ${buttonPos} ${buttonShape} z-[60] flex items-center gap-2 rounded-full bg-green-500 text-white shadow-[0_10px_30px_rgba(34,197,94,0.45)] transition hover:scale-105 hover:bg-green-400`}
+        className={`fixed ${buttonPos} ${buttonSize} z-[60] flex items-center justify-center gap-2 rounded-full border-2 border-white bg-white shadow-[0_10px_30px_rgba(0,0,0,0.28)] transition hover:scale-105`}
       >
-        {open ? <X className="h-6 w-6" /> : <MessageCircle className="h-6 w-6" />}
+        {open ? (
+          <X className="h-6 w-6 text-zinc-700" />
+        ) : (
+          <ChatMascot variant="face" size={mascotSize} className="rounded-full" />
+        )}
         {!open && !onDesigner && (
-          <span className="hidden text-sm font-bold sm:inline" data-testid="chat-widget-label">
+          <span className="hidden text-sm font-bold text-zinc-800 sm:inline" data-testid="chat-widget-label">
             Customer Live Chat
           </span>
         )}
@@ -254,6 +263,9 @@ export default function ChatWidget() {
                 <ArrowLeft className="h-4 w-4" />
               </button>
             )}
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white">
+              <ChatMascot variant="face" size={34} alt="" />
+            </span>
             <div className="min-w-0 flex-1">
               <div className="text-sm font-bold">Customer Live Chat</div>
               <div className="truncate text-[11px] text-white/70">
