@@ -9,9 +9,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import api, { formatApiError } from "@/lib/api";
 import { toast } from "sonner";
 import {
-  MessageCircle, Send, Search, Loader2, CheckCircle2, RotateCcw, Bell, BellOff,
+  Send, Search, Loader2, CheckCircle2, RotateCcw, Bell, BellOff,
   Volume2, VolumeX, Phone, Ticket, RefreshCw,
 } from "lucide-react";
+import { ChatMascot } from "@/components/ChatMascot";
 import {
   playChatBeep, isChatSoundOn, setChatSound, askBrowserNotify, browserNotifyState, notifyBrowser,
 } from "@/lib/chatNotify";
@@ -193,7 +194,7 @@ export default function ChatInbox() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 font-display text-2xl font-bold tracking-tight">
-            <MessageCircle className="h-6 w-6" /> Chat Pelanggan
+            <ChatMascot variant="face" size={30} alt="" /> Chat Pelanggan
             {totalUnread > 0 && (
               <span data-testid="chat-total-unread" className="rounded-full bg-blue-600 px-2 py-0.5 text-xs font-bold text-white">
                 {totalUnread} belum dibaca
@@ -314,7 +315,7 @@ export default function ChatInbox() {
         <div className="flex min-h-0 flex-col rounded-lg border border-border bg-card">
           {!activeId ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center text-sm text-muted-foreground" data-testid="chat-no-selection">
-              <MessageCircle className="h-10 w-10 opacity-30" />
+              <ChatMascot variant="face" size={56} className="opacity-40" alt="" />
               Pilih satu percakapan di kiri untuk membalas.
             </div>
           ) : (

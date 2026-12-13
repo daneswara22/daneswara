@@ -328,6 +328,38 @@ export default function Orders({ channelView = false }) {
     );
   };
 
+  // Ringkasan mengikuti SEMUA filter aktif (kanal, pembayaran, tanggal, dan
+  // kata kunci pencarian) supaya angka yang tampil selalu sama dengan kartu
+  // yang terlihat di bawahnya.
+  const summary = (() => {
+    const rows = filtered || [];
+    const perStatus = GROUPS.map((g) => ({
+      ...g,
+      count: rows.filter((o) => o.status === g.key).length,
+    }));
+    const totalValue = rows.reduce((s, o) => s + (Number(o.total) || 0), 0);
+    const totalPcs = rows.reduce(
+      (s, o) => s + (o.items || []).reduce((n, i) => n + (Number(i.qty) || 0), 0),
+      0,
+    );
+    const perChannel = Object.entries(
+      rows.reduce((m, o) => {
+        const k = o.sales_channel || "manual";
+        m[k] = (m[k] || 0) + 1;
+        return m;
+      }, {}),
+    ).sort((a, b) => b[1] - a[1]);
+    return { total: rows.length, perStatus, totalValue, totalPcs, perChannel };
+  })();
+
+  const activeFilterLabels = [
+    (channelView ? CHANNEL_VIEW_FILTERS : CHANNEL_FILTERS).find((c) => c.value === channel)?.label,
+    payment !== "all" ? PAYMENT_FILTERS.find((p) => p.value === payment)?.label : null,
+    dateFrom ? `dari ${dateFrom}` : null,
+    dateTo ? `sampai ${dateTo}` : null,
+    term ? `"${q.trim()}"` : null,
+  ].filter(Boolean);
+
   const renderCard = (o) => (
     <div
       key={o.id}
@@ -493,6 +525,52 @@ export default function Orders({ channelView = false }) {
       </div>
       )}
 
+      {channelView && (
+        <div className="rounded-lg border border-border bg-card p-3" data-testid="order-summary">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Ringkasan Pesanan</p>
+              <p className="text-[11px] text-muted-foreground" data-testid="order-summary-filters">
+                {activeFilterLabels.length ? `Filter: ${activeFilterLabels.join(" · ")}` : "Semua pesanan"}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="rounded-md bg-secondary px-3 py-1.5 text-center">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Jumlah Pesanan</p>
+                <p className="font-display text-lg font-bold leading-tight" data-testid="order-summary-count">{summary.total}</p>
+              </div>
+              <div className="rounded-md bg-secondary px-3 py-1.5 text-center">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Total Item</p>
+                <p className="font-display text-lg font-bold leading-tight" data-testid="order-summary-pcs">{summary.totalPcs} pcs</p>
+              </div>
+              <div className="rounded-md bg-secondary px-3 py-1.5 text-center">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Nilai Pesanan</p>
+                <p className="font-display text-lg font-bold leading-tight" data-testid="order-summary-value">{rupiah(summary.totalValue)}</p>
+              </div>
+            </div>
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            {summary.perStatus.map((g) => (
+              <span
+                key={g.key}
+                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${g.tint}`}
+                data-testid={`order-summary-status-${g.key}`}
+              >
+                <g.icon className="h-3 w-3" /> {g.label}
+                <span className="rounded-full bg-background/70 px-1.5 text-[10px] font-bold">{g.count}</span>
+              </span>
+            ))}
+            {summary.perChannel.length > 1 && (
+              <span className="ml-1 text-[11px] text-muted-foreground" data-testid="order-summary-channels">
+                {summary.perChannel
+                  .map(([k, n]) => `${CHANNEL_BADGE[k]?.label || k.toUpperCase()} ${n}`)
+                  .join(" · ")}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+
       {!channelView && (
         <div className="relative max-w-md" data-testid="orders-search-wrap">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -534,7 +612,11 @@ export default function Orders({ channelView = false }) {
         </div>
       )}
 
-      {list.length === 0 && <p className="text-sm text-muted-foreground">{channelView ? "Belum ada pesanan Shopee." : "Belum ada pesanan."}</p>}
+      {list.length === 0 && (
+        <p className="text-sm text-muted-foreground">
+          {channelView ? "Belum ada pesanan untuk filter ini." : "Belum ada pesanan."}
+        </p>
+      )}
       {list.length > 0 && filtered.length === 0 && <p className="text-sm text-muted-foreground">Tidak ada pesanan cocok.</p>}
 
       {list.length > 0 && filtered.length > 0 && (
@@ -716,7 +798,7 @@ export default function Orders({ channelView = false }) {
       </Dialog>
 
       <NotaDialog nota={nota} onClose={() => setNota(null)} settings={settings} />
-      <OrderDetailDialog orderId={detailId} onClose={() => setDetailId(null)} />
+      <OrderDetailDialog orderId={detailId} onClose={() => setDetailId(null)} onChanged={load} />
       <DraftPreviewDialog order={preview} onClose={() => setPreview(null)} settings={settings} />
     </div>
   );

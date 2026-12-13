@@ -13,9 +13,10 @@ import {
   LayoutDashboard, Package, Tags, Warehouse, BarChart3, Users as UsersIcon,
   Settings as SettingsIcon, ShoppingCart, Sun, Moon, LogOut, Menu, X, Store,
   UserCircle, Truck, ClipboardList, ShoppingBag, KeyRound, Wallet, DownloadCloud, HandCoins, ReceiptText, Images, Shirt, Palette, Sticker,
-  MessagesSquare, ChevronRight, ChevronDown, Smartphone, Bluetooth, BluetoothOff, Loader2,
+  ChevronRight, ChevronDown, Smartphone, Bluetooth, BluetoothOff, Loader2,
 } from "lucide-react";
 import { playChatBeep, notifyBrowser } from "@/lib/chatNotify";
+import { ChatMascotIcon } from "@/components/ChatMascot";
 
 // Compact live printer indicator for the header. Hidden when no Bluetooth
 // printer is configured on this device, so it never clutters the UI.
@@ -89,7 +90,7 @@ const NAV = [
     icon: Palette,
     children: [
       { to: "/custom-tees", label: "Design", icon: Shirt, roles: ["Owner", "Manager", "Kasir"] },
-      { to: "/app/chat", label: "Chat Pelanggan", icon: MessagesSquare, roles: ["Owner", "Manager", "Kasir"] },
+      { to: "/app/chat", label: "Chat Pelanggan", icon: ChatMascotIcon, roles: ["Owner", "Manager", "Kasir"] },
       { to: "/app/mockup-kaos", label: "Jenis Produk", icon: Package, roles: ["Owner", "Manager"] },
     ],
   },

@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { NumberInput } from "@/components/NumberInput";
 import { ViewToggle, useViewMode } from "@/components/ViewToggle";
 import { SupplierPickerDialog } from "@/components/SupplierPickerDialog";
+import { sizeFromName, sizeRank } from "@/lib/productTypes";
 import { Plus, Pencil, Trash2, Search, Package, ListOrdered, ChevronUp, ChevronDown, PackagePlus, PackageCheck } from "lucide-react";
 
 const EMPTY = { name: "", sku: "", barcode: "", category_id: "", price: "", cost: "", stock: 0, min_stock: 5, unit: "pcs", image: "", description: "", active: true };
@@ -25,7 +26,7 @@ export default function Products() {
   const [products, setProducts] = useState([]);
   const [cats, setCats] = useState([]);
   const [q, setQ] = useState("");
-  const [sortBy, setSortBy] = useState("name");
+  const [sortBy, setSortBy] = useState("size");
   const [catFilter, setCatFilter] = useState("all");
   const [view, setView] = useViewMode("view-products", "list");
   const [poProduct, setPoProduct] = useState(null);
@@ -91,7 +92,15 @@ export default function Products() {
   const hasUncategorized = products.some((p) => !p.category_id);
   const buildReorder = (catId) => {
     setReorderCat(catId);
-    setReorderList(products.filter((p) => (p.category_id || "none") === catId || (catId === "none" && !p.category_id)));
+    setReorderList(
+      products
+        .filter((p) => (p.category_id || "none") === catId || (catId === "none" && !p.category_id))
+        .sort((a, b) => {
+          const ra = sizeRank(sizeFromName(a.name));
+          const rb = sizeRank(sizeFromName(b.name));
+          return ra !== rb ? ra - rb : a.name.localeCompare(b.name, "id");
+        }),
+    );
   };
   const openReorder = () => {
     const first = catsWithProducts[0]?.id || (hasUncategorized ? "none" : "");
@@ -139,6 +148,14 @@ export default function Products() {
     .sort((a, b) => {
       if (sortBy === "price") return (a.price || 0) - (b.price || 0);
       if (sortBy === "stock") return (a.stock || 0) - (b.stock || 0);
+      if (sortBy === "size") {
+        // Urutkan dari ukuran terkecil ke terbesar (S, M, L, XL, XXL, XXXL, ...).
+        // Produk tanpa ukuran di nama ditaruh paling akhir, lalu diurutkan A-Z.
+        const ra = sizeRank(sizeFromName(a.name));
+        const rb = sizeRank(sizeFromName(b.name));
+        if (ra !== rb) return ra - rb;
+        return a.name.localeCompare(b.name, "id");
+      }
       return a.name.localeCompare(b.name, "id");
     });
 
@@ -170,6 +187,7 @@ export default function Products() {
           <Select data-testid="products-select-1" value={sortBy} onValueChange={setSortBy}>
             <SelectTrigger className="w-[180px]" data-testid="product-sort-select"><SelectValue /></SelectTrigger>
             <SelectContent>
+              <SelectItem data-testid="products-select-item-0" value="size">Ukuran (S → XXXL)</SelectItem>
               <SelectItem data-testid="products-select-item-1" value="name">Nama (A-Z)</SelectItem>
               <SelectItem data-testid="products-select-item-2" value="price">Harga (terendah)</SelectItem>
               <SelectItem data-testid="products-select-item-3" value="stock">Stok (terendah)</SelectItem>
