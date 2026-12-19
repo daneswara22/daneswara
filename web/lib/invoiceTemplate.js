@@ -75,13 +75,13 @@ const lineMm = (sizePt, lineHeight = 1.3) => sizePt * lineHeight * MM_PER_PT;
 const HEAD_LOGO_HEIGHT_MM = 17 * 0.92 * MM_PER_PT + 1 + lineMm(7.6) + lineMm(6.6, 1.28) * 2;
 
 /**
- * Sisi QRIS di kotak pembayaran. 14mm membuat area modulnya ~11,7mm untuk 41
- * modul (~0,29mm per modul), masih nyaman dipindai tapi tidak mendominasi
- * kotak pembayaran yang lebarnya 45mm.
+ * Sisi QRIS di kotak pembayaran. 13mm membuat area modulnya ~10,9mm untuk 41
+ * modul (~0,27mm per modul), masih nyaman dipindai tapi tidak mendominasi
+ * kotak pembayaran yang lebarnya 41,5mm.
  */
-const QRIS_SIZE_MM = 14;
+const QRIS_SIZE_MM = 13;
 /** Ukuran teks label "QRIS" di samping kode. */
-const QRIS_CAPTION_PT = 5.2;
+const QRIS_CAPTION_PT = 5;
 
 /**
  * Perkiraan jumlah baris setelah teks membungkus.
@@ -114,7 +114,7 @@ const EMPTY_ROW_HEIGHT_MM = itemRowHeightMm(1, 0);
  * Mengembalikan 0 kalau ordernya sudah memenuhi area tabel, sehingga invoice
  * tetap satu lembar A6 dan tidak ada blok yang terpotong.
  */
-function countFillerRows({ itemRows, customerName, customerAddress, customerPhone, tanggal, note, summaryRowCount, address }) {
+function countFillerRows({ itemRows, customerName, customerAddress, customerPhone, tanggal, note, summaryRowCount, hasDeposit, address }) {
   // Header: kolom teks di kiri, logo rata kanan dengan tinggi yang sama.
   const headTextMm =
     17 * 0.92 * MM_PER_PT +
@@ -157,7 +157,12 @@ function countFillerRows({ itemRows, customerName, customerAddress, customerPhon
     bankFootMm;
   const sumNormalMm = 0.5 * 2 + lineMm(7.2);
   const sumGrandMm = 1.1 * MM_PER_PT + 1.4 + 0.5 + lineMm(10.5);
-  const sumMm = (summaryRowCount - 1) * sumNormalMm + 0.9 + sumGrandMm;
+  const sumDepMm = 1 + 0.5 + lineMm(8);
+  const sumMm =
+    (summaryRowCount - 1) * sumNormalMm +
+    0.9 +
+    sumGrandMm +
+    (hasDeposit ? 2 * (sumDepMm - sumNormalMm) : 0);
   const payMm = 1.6 + Math.max(bankMm, sumMm);
 
   const statMm = 1.6 + 1 * MM_PER_PT * 2 + 1.3 * 2 + lineMm(8.2);
@@ -331,12 +336,13 @@ export function buildInvoiceCss(mode = 'print') {
 .dnsw-inv .iitems thead { display: table-header-group; }
 
 /* ---- Pembayaran (kiri) + ringkasan (kanan) ---- */
-/* Bank di kiri (lebar tetap), ringkasan di kanan. Ringkasan diberi lebar
-   minimum supaya nominal besar tidak terpotong; kalau ruang benar-benar
-   tidak cukup (nominal ekstrem), barulah turun ke baris baru. */
-.dnsw-inv .ipay { display: flex; align-items: flex-start; flex-wrap: wrap; gap: ${m(2)}; margin-top: ${m(1.6)}; }.dnsw-inv .ibank {
-  flex: 0 0 ${m(43)}; border: ${p(0.8)} solid #000; border-radius: ${m(1.2)};
-  padding: ${m(1.5)} ${m(1.8)};
+/* Bank di kiri (lebar tetap), ringkasan mengisi sisa ruang di kanan. Kalau
+   ruang benar-benar tidak cukup (nominal ekstrem), barulah turun ke baris
+   baru. */
+.dnsw-inv .ipay { display: flex; align-items: flex-start; flex-wrap: wrap; gap: ${m(2)}; margin-top: ${m(1.6)}; }
+.dnsw-inv .ibank {
+  flex: 0 0 ${m(41.5)}; border: ${p(0.8)} solid #000; border-radius: ${m(1.2)};
+  padding: ${m(1.5)} ${m(1)};
 }
 .dnsw-inv .ibank .bt { font-size: ${p(7)}; font-weight: 800; }
 .dnsw-inv .ibank .br { display: flex; align-items: baseline; gap: ${m(1.5)}; margin-top: ${m(1)}; }
@@ -357,7 +363,7 @@ export function buildInvoiceCss(mode = 'print') {
    kodenya (bukan di bawah, supaya tidak menambah tinggi halaman), dan
    diletakkan di sudut supaya tidak bersaing dengan nomor rekening. */
 .dnsw-inv .ibank .bfoot {
-  display: flex; align-items: center; justify-content: space-between; gap: ${m(1.5)};
+  display: flex; align-items: center; justify-content: space-between; gap: ${m(1)};
 }
 .dnsw-inv .ibank .bfoot .bh { flex: 1 1 auto; min-width: 0; }
 .dnsw-inv .ibank .bqr { flex: 0 0 auto; display: flex; align-items: center; gap: ${m(1)}; }
@@ -369,26 +375,28 @@ export function buildInvoiceCss(mode = 'print') {
 }
 
 /* Ringkasan: JANGAN menyusut (flex-shrink 0) supaya nominal besar tidak
-   terpotong. Lebar minimum dijaga agar label & angka tetap terbaca, dan
-   padding kanan kecil memberi jarak dari tepi kertas. */
-/* Ringkasan: JANGAN menyusut (flex-shrink 0) supaya nominal besar tidak
-   terpotong. Lebar mengikuti isi (auto) dengan batas atas ruang yang tersedia
-   setelah kotak pembayaran, jadi tetap sebaris dan tidak menyentuh tepi. */
+   terpotong. Tiap baris flex sendiri (bukan kolom tabel bersama) agar label
+   panjang seperti SISA PEMBAYARAN tidak ikut menyempit karena lebar nominal
+   TOTAL di baris lain. */
 .dnsw-inv .isum {
-  flex: 0 0 auto; width: auto; max-width: calc(100% - ${m(45)});
-  margin-left: auto; padding-right: ${m(0.5)};
+  flex: 1 1 auto; min-width: 0;
+  margin-left: auto;
 }
-.dnsw-inv .isum td { padding: ${m(0.5)} 0; font-size: ${p(7.2)}; border: 0; }
-.dnsw-inv .isum tr.prelast td { padding-bottom: ${m(1.4)}; }
-.dnsw-inv .isum td.l { text-align: left; padding-right: ${m(3)}; }
-.dnsw-inv .isum td.v { text-align: right; white-space: nowrap; }
-.dnsw-inv .isum tr.grand td {
+.dnsw-inv .isum .srow {
+  display: flex; justify-content: space-between; align-items: baseline;
+  gap: ${m(1.5)}; padding: ${m(0.5)} 0; font-size: ${p(7.2)};
+}
+.dnsw-inv .isum .srow.prelast { padding-bottom: ${m(1.4)}; }
+.dnsw-inv .isum .srow .l { text-align: left; }
+.dnsw-inv .isum .srow .v { text-align: right; white-space: nowrap; }
+.dnsw-inv .isum .srow.grand {
   border-top: ${p(1.1)} solid #000; padding-top: ${m(1.4)}; font-weight: 800;
   font-size: ${p(10.5)};
 }
-/* Sisa pembayaran setelah dikurangi DP: hanya tampil pada invoice deposit. */
-.dnsw-inv .isum tr.due td {
-  padding-top: ${m(1)}; font-weight: 800; font-size: ${p(7.2)};
+/* Deposit & sisa pembayaran: ukuran proporsional di bawah TOTAL. */
+.dnsw-inv .isum .srow.dep,
+.dnsw-inv .isum .srow.due {
+  padding-top: ${m(1)}; font-weight: 800; font-size: ${p(8)};
 }
 
 /* ---- Status pembayaran (dinamis) ---- */
@@ -516,8 +524,8 @@ export function buildInvoiceBody(r = {}, settings = {}, helpers = {}) {
   if (r.discount) sum.push(['DISKON', '-' + rp(r.discount), false]);
   if (r.tax) sum.push([`PAJAK (${esc(r.tax_rate)}%)`, rp(r.tax), false]);
   const depositAmount = Number(r.deposit_amount) || 0;
-  sum.push(['DEPOSIT (DP)', rp(depositAmount), false]);
   sum.push(['TOTAL', rp(r.total), true]);
+  sum.push(['DEPOSIT (DP)', rp(depositAmount), false, depositAmount > 0 ? 'dep' : '']);
   // Invoice deposit: tampilkan sisa pembayaran supaya pelanggan tahu nominal
   // pelunasan. Angkanya memakai `remaining` dari transaksi; bila field itu
   // belum ada (data lama), dipakai TOTAL dikurangi DP sebagai penggantinya.
@@ -535,7 +543,7 @@ export function buildInvoiceBody(r = {}, settings = {}, helpers = {}) {
       const cls = [g ? 'grand' : '', i === grandIdx - 1 ? 'prelast' : '', extra || '']
         .filter(Boolean)
         .join(' ');
-      return `<tr class="${cls}"><td class="l">${l}</td><td class="v">${v}</td></tr>`;
+      return `<div class="srow ${cls}"><span class="l">${l}</span><span class="v">${v}</span></div>`;
     })
     .join('');
 
@@ -550,6 +558,7 @@ export function buildInvoiceBody(r = {}, settings = {}, helpers = {}) {
     tanggal,
     note: r.note,
     summaryRowCount: sum.length,
+    hasDeposit: depositAmount > 0,
     address,
   });
   const fillerRows = '<tr><td><span class="nm">&nbsp;</span></td><td class="u"></td><td class="q"></td><td class="t"></td></tr>'.repeat(
@@ -625,7 +634,7 @@ export function buildInvoiceBody(r = {}, settings = {}, helpers = {}) {
         </div>
       </div>
     </div>
-    <table class="isum">${sumRows}</table>
+    <div class="isum">${sumRows}</div>
   </div>
 
   <div class="istat">${esc(statusOf(r))}</div>

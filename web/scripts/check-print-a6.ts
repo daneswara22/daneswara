@@ -65,10 +65,10 @@ console.log('\n--- 3. Informasi, tabel 4 kolom, ringkasan ---');
 ok(shareBody.includes('KEPADA :') && shareBody.includes('Gili Surf Shop'), 'KEPADA + customer');
 ok(shareBody.includes('KASIR :') && shareBody.includes('Budi Kasir'), 'KASIR + nama kasir');
 ok(shareBody.includes('TANGGAL :') && shareBody.includes('Oktober 2026') && shareBody.includes('22.26'), 'TANGGAL + waktu');
-ok(shareBody.includes('NO INVOICE :') && shareBody.includes('ORD-261003-101'), 'NO INVOICE tidak berubah');
+ok(shareBody.includes('NO :') && shareBody.includes('ORD-261003-101'), 'NO INVOICE tidak berubah');
 ok(
-  ['KETERANGAN', 'HARGA / UNIT', 'JML', 'TOTAL'].every((h) => shareBody.includes(h)),
-  '4 kolom: KETERANGAN | HARGA / UNIT | JML | TOTAL',
+  ['KETERANGAN', 'HARGA', 'QTY', 'TOTAL'].every((h) => shareBody.includes(h)),
+  '4 kolom: KETERANGAN | HARGA | QTY | TOTAL',
 );
 ok(shareBody.includes('>DTF Print A5<'), 'Nama produk di baris utama');
 ok(shareBody.includes('class="nt">Pesanan sample sandbox'), 'Catatan per item tepat di bawah nama produk');
@@ -89,11 +89,11 @@ ok(
 );
 ok(/onerror="[^"]*<i>BCA<\/i>/.test(shareBody), 'Ada fallback teks bila logo bank gagal dimuat');
 ok(shareBody.includes('Made Surya Darma'), 'Rekening An');
-ok(/flex: 0 0 45mm/.test(INVOICE_CSS), 'Box pembayaran compact (45mm), tidak terlalu besar');
+ok(/flex: 0 0 41\.5mm/.test(INVOICE_CSS), 'Box pembayaran compact (41.5mm), tidak terlalu besar');
 ok(shareBody.includes('JUMLAH ITEM') && shareBody.includes('>2<'), 'JUMLAH ITEM');
 ok(shareBody.includes('SUB TOTAL') && shareBody.includes(rp(order.subtotal)), 'SUB TOTAL identik');
 ok(shareBody.includes('DEPOSIT (DP)'), 'DEPOSIT (DP)');
-ok(shareBody.includes('class="grand"') && shareBody.includes('>TOTAL<'), 'TOTAL bold & menonjol');
+ok(shareBody.includes('class="srow grand"') && shareBody.includes('>TOTAL<'), 'TOTAL bold & menonjol');
 ok(shareBody.includes('class="istat">BELUM DIBAYAR'), 'Status pembayaran dinamis (bukan hard-code)');
 ok(shareBody.includes('Catatan :'), 'Catatan transaksi');
 ok(shareBody.includes('pembayaran penuh (payment)'), 'Catatan penawaran');
@@ -117,6 +117,27 @@ ok(
 );
 ok(!shareBody.includes('>SISA PEMBAYARAN<'), 'Tanpa DP -> baris sisa pembayaran tidak dirender');
 ok(!h2.includes('Catatan :'), 'Tanpa catatan -> area catatan tidak dirender');
+
+console.log('\n--- 5b. Urutan ringkasan & ukuran font proporsional ---');
+{
+  const idx = (s: string, t: string) => h2.indexOf(t);
+  ok(
+    idx(h2, '>TOTAL<') < idx(h2, '>DEPOSIT (DP)<') && idx(h2, '>DEPOSIT (DP)<') < idx(h2, '>SISA PEMBAYARAN<'),
+    'Urutan: TOTAL -> DEPOSIT (DP) -> SISA PEMBAYARAN',
+  );
+  ok(
+    /\.isum \.srow\.grand \{[^}]*font-size: 10\.5pt/.test(INVOICE_CSS),
+    'TOTAL 10.5pt (paling menonjol)',
+  );
+  ok(
+    /\.isum \.srow\.dep,\n\.dnsw-inv \.isum \.srow\.due \{[^}]*font-size: 8pt/.test(INVOICE_CSS),
+    'DEPOSIT & SISA PEMBAYARAN 8pt (proporsional di bawah TOTAL)',
+  );
+  ok(
+    /\.isum \.srow\.dep,\n\.dnsw-inv \.isum \.srow\.due \{[^}]*font-weight: 800/.test(INVOICE_CSS),
+    'DEPOSIT & SISA PEMBAYARAN sama-sama tebal',
+  );
+}
 
 console.log('\n--- 6. Pemisahan jalur cetak & kebocoran style ---');
 ok(isDesktopPrintDevice() === false, 'Tanpa navigator (non-desktop) -> fallback struk lama');
@@ -174,8 +195,8 @@ console.log('\n--- 7. Kesetaraan CSS cetak vs gambar ---');
 
   // Tiga perbaikan kerapian yang dilaporkan pada hasil share gambar.
   ok2(/\.iitems td \{[^}]*vertical-align: middle/.test(imgCss), 'Baris pesanan rata tengah vertikal');
-  ok2(/\.isum tr\.prelast td \{ padding-bottom/.test(imgCss), 'Baris sebelum TOTAL diberi jarak dari garis');
-  ok2(shareBody.includes('class="prelast"'), 'Baris DEPOSIT (DP) ditandai prelast');
+  ok2(/\.isum \.srow\.prelast \{ padding-bottom/.test(imgCss), 'Baris sebelum TOTAL diberi jarak dari garis');
+  ok2(shareBody.includes('class="srow prelast"'), 'Baris sebelum TOTAL ditandai prelast');
   ok2(/\.iquote \{[^}]*align-items: center/.test(imgCss), 'Ikon "i" rata tengah terhadap teks');
   ok2(!/\.iquote \.ic \{[^}]*font-style: italic/.test(imgCss), 'Glyph "i" tidak italic agar pas di tengah bulatan');
   ok2(/\.ibank \.bn img \{[^}]*height:/.test(imgCss), 'Tinggi logo bank dipatok eksplisit');
